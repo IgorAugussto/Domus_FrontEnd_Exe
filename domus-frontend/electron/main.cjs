@@ -1,11 +1,20 @@
 const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
 const path = require('node:path');
+const log = require('electron-log/main');
 
 // Precisa bater com uma origem já liberada em SecurityConfig#corsConfigurationSource
 // no backend (allowedOriginPatterns inclui "http://localhost:5173"). Não mude sem
 // também atualizar o CORS do backend.
 const PORT = 5173;
 const isDev = !app.isPackaged;
+
+// log.initialize() liga o transporte IPC: chamadas de log feitas no renderer
+// (via window.__electronLog, exposto pelo preload) chegam até aqui e caem no
+// mesmo arquivo. Local do arquivo no Windows:
+// %USERPROFILE%\AppData\Roaming\Domus\logs\main.log
+log.initialize();
+log.transports.file.level = 'info';
+log.transports.console.level = isDev ? 'debug' : 'info';
 
 let mainWindow;
 
@@ -73,9 +82,12 @@ if (!gotLock) {
   });
 
   app.whenReady().then(async () => {
+    log.info(`Domus iniciando (isDev=${isDev}, versão=${app.getVersion()})`);
+
     try {
       await startStaticServer();
     } catch (err) {
+      log.error('Falha ao iniciar o servidor estático local:', err);
       dialog.showErrorBox(
         'Domus não conseguiu iniciar',
         `Não foi possível abrir o servidor local na porta ${PORT}. ` +
