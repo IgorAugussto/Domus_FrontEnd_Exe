@@ -10,6 +10,7 @@ import LoginPage from "./components/LoginPage";
 import PrivateLayout from "./layouts/PrivateLayout";
 import RegisterPage from "./components/RegisterPage";
 import { Payments } from "./components/Payments";
+import { CreditCardsPage } from "./components/CreditCardsPage";
 
 
 
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="/expenses" element={<ExpensesPage />} />
           <Route path="/investments" element={<InvestmentsPage />} />
           <Route path="/payments" element={<Payments />} />
+          <Route path="/cards" element={<CreditCardsPage />} />
         </Route>
       </Routes>
     </AuthProvider>

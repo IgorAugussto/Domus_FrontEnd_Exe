@@ -101,6 +101,17 @@ const buttonVariants = cva(
           translate-y-0.5
           ring-2
           ring-purple-400/30`,
+        navActiveCards: `
+          bg-cyan-500/20
+          border-cyan-400/60
+          text-white
+          font-medium
+          shadow-inner
+          rounded-full
+          backdrop-blur-sm
+          translate-y-0.5
+          ring-2
+          ring-cyan-400/30`,
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

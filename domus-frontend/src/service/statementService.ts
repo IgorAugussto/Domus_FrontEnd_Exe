@@ -29,10 +29,13 @@ export const statementService = {
    * O backend responde IMEDIATAMENTE com 202 + { jobId }.
    * O processamento acontece em background via RabbitMQ.
    */
-  import: async (file: File, dueDate: string): Promise<StatementJobStarted> => {
+  import: async (file: File, dueDate: string, creditCardId?: number): Promise<StatementJobStarted> => {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('dueDate', dueDate);
+    if (creditCardId !== undefined) {
+      formData.append('creditCardId', String(creditCardId));
+    }
 
     const response = await api.post('/statement/import', formData);
     return response.data; // { jobId: "uuid" }
