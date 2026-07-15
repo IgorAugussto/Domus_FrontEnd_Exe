@@ -12,6 +12,7 @@ export interface Cost {
   durationInMonths: number;
   paymentType: PaymentType;
   paid: boolean;
+  creditCardId?: number;
 }
 
 export interface CostCreateInput {
@@ -23,6 +24,7 @@ export interface CostCreateInput {
   durationInMonths: number;
   paymentType: PaymentType;
   paid?: boolean;           // opcional
+  creditCardId?: number;
 }
 
 export interface CostUpdateInput {
@@ -35,6 +37,7 @@ export interface CostUpdateInput {
   durationInMonths?: number;
   paymentType?: PaymentType;
   paid?: boolean;
+  creditCardId?: number;
 }
 
 export const costService = {
@@ -48,6 +51,7 @@ export const costService = {
       durationInMonths: data.durationInMonths,
       paymentType: data.paymentType,
       paid: data.paid ?? false,
+      creditCardId: data.creditCardId,
     });
   },
 
@@ -73,6 +77,7 @@ export const costService = {
       durationInMonths: data.durationInMonths,
       paymentType: data.paymentType,
       paid: data.paid,
+      creditCardId: data.creditCardId,
     };
     console.log("PAYLOAD ENVIADO:", JSON.stringify(payload));
     return api.put(`/costs/${id}`, payload);

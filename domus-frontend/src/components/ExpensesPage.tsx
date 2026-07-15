@@ -1,5 +1,6 @@
 // src/components/ExpensesPage.tsx
 import React, { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Card,
   CardContent,
@@ -21,6 +22,7 @@ import { DollarSign, Plus, Upload } from "lucide-react";
 import { costService } from "../service/costService";
 import type { Cost, PaymentType } from "../service/costService";
 import { statementService } from "../service/statementService";
+import { creditCardService, type CreditCard } from "../service/creditCardService";
 import { EditEntityModal } from "./EditEntityModal";
 import { DeleteConfirmModal } from "../components/DeleteConfirmModal";
 import { FeedbackToast } from "./FeedbackToast";
@@ -33,7 +35,13 @@ const formatDateToISO = (date: string) => {
   return date;
 };
 
+function cardLabel(card: CreditCard): string {
+  const name = card.nickname?.trim() ? card.nickname : card.brand;
+  return `${name} •••• ${card.lastFourDigits}`;
+}
+
 export default function ExpensesPage() {
+  const navigate = useNavigate();
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
@@ -41,6 +49,9 @@ export default function ExpensesPage() {
   const [costs, setCosts] = useState<Cost[]>([]);
   const [frequency, setFrequency] = useState("");
   const [paymentType, setPaymentType] = useState<PaymentType | "">("");
+  const [creditCards, setCreditCards] = useState<CreditCard[]>([]);
+  const [creditCardId, setCreditCardId] = useState<string>("");
+  const [importCreditCardId, setImportCreditCardId] = useState<string>("");
   const [duration, setDuration] = useState<number | null>(null);
   const [showDurationInput, setShowDurationInput] = useState(false);
   const [selectedCost, setSelectedCost] = useState<Cost | null>(null);
@@ -65,6 +76,7 @@ export default function ExpensesPage() {
 
   useEffect(() => {
     loadCosts();
+    loadCreditCards();
   }, []);
 
   // ── Polling de status do job de importação ───────────────────────────────
@@ -142,6 +154,15 @@ export default function ExpensesPage() {
     }
   };
 
+  const loadCreditCards = async () => {
+    try {
+      const data = await creditCardService.getAll();
+      setCreditCards(data);
+    } catch (err) {
+      console.error("Erro ao carregar cartões:", err);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -165,6 +186,7 @@ export default function ExpensesPage() {
         durationInMonths: frequency === "One-time" ? 1 : (duration as number),
         paymentType: paymentType as PaymentType,
         paid: false,
+        creditCardId: creditCardId ? Number(creditCardId) : undefined,
       });
 
       await loadCosts();
@@ -175,6 +197,7 @@ export default function ExpensesPage() {
       setCategory("");
       setDescription("");
       setPaymentType("");
+      setCreditCardId("");
       setDate(new Date().toISOString().split("T")[0]);
     } catch (error) {
       console.error("Erro ao salvar despesa:", error);
@@ -231,6 +254,7 @@ export default function ExpensesPage() {
 
     setSelectedFile(file);
     setDueDate(""); // ✅ limpa a data ao selecionar novo arquivo
+    setImportCreditCardId("");
   };
 
   // ── Handler de import (assíncrono via RabbitMQ) ─────────────────────────
@@ -240,11 +264,16 @@ export default function ExpensesPage() {
     setImporting(true);
     try {
       // Envia o arquivo → backend responde imediatamente com { jobId }
-      const { jobId } = await statementService.import(selectedFile, dueDate);
+      const { jobId } = await statementService.import(
+        selectedFile,
+        dueDate,
+        importCreditCardId ? Number(importCreditCardId) : undefined
+      );
 
       // Limpa os inputs imediatamente (arquivo já foi enviado ao servidor)
       setSelectedFile(null);
       setDueDate("");
+      setImportCreditCardId("");
       if (fileInputRef.current) fileInputRef.current.value = "";
 
       // Inicia o polling — o useEffect acima cuida do resto
@@ -363,6 +392,7 @@ export default function ExpensesPage() {
                     onClick={() => {
                       setSelectedFile(null);
                       setDueDate("");
+                      setImportCreditCardId("");
                       if (fileInputRef.current) fileInputRef.current.value = "";
                     }}
                     className="text-xs cursor-pointer hover:opacity-70"
@@ -399,6 +429,39 @@ export default function ExpensesPage() {
                     maxWidth: "200px",
                   }}
                 />
+
+                {/* Cartão da fatura importada */}
+                {creditCards.length > 0 ? (
+                  <div className="space-y-1 max-w-xs">
+                    <Label htmlFor="import-card" className="text-sm font-medium" style={{ color: "var(--financial-trust)" }}>
+                      💳 Cartão desta fatura
+                    </Label>
+                    <Select value={importCreditCardId} onValueChange={setImportCreditCardId}>
+                      <SelectTrigger className="select-trigger" id="import-card">
+                        <SelectValue placeholder="Selecionar cartão" />
+                      </SelectTrigger>
+                      <SelectContent className="select-content">
+                        {creditCards.map((card) => (
+                          <SelectItem key={card.id} className="select-item" value={String(card.id)}>
+                            {cardLabel(card)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ) : (
+                  <p className="text-xs" style={{ color: "var(--muted-foreground)" }}>
+                    Nenhum cartão cadastrado.{" "}
+                    <button
+                      type="button"
+                      onClick={() => navigate("/cards")}
+                      className="underline cursor-pointer"
+                      style={{ color: "var(--financial-trust)" }}
+                    >
+                      Cadastrar cartão
+                    </button>
+                  </p>
+                )}
 
                 {/* Botão de importar — só aparece quando arquivo e data estão preenchidos */}
                 {dueDate && !importing && (
@@ -525,7 +588,13 @@ export default function ExpensesPage() {
               {/* TIPO DE PAGAMENTO */}
               <div className="space-y-2">
                 <Label htmlFor="paymentType">Tipo de Pagamento</Label>
-                <Select value={paymentType} onValueChange={(v) => setPaymentType(v as PaymentType)}>
+                <Select
+                  value={paymentType}
+                  onValueChange={(v) => {
+                    setPaymentType(v as PaymentType);
+                    if (v !== "Cartão de Crédito") setCreditCardId("");
+                  }}
+                >
                   <SelectTrigger className="select-trigger">
                     <SelectValue placeholder="Selecionar Tipo de Pagamento" />
                   </SelectTrigger>
@@ -539,6 +608,39 @@ export default function ExpensesPage() {
                   </SelectContent>
                 </Select>
               </div>
+
+              {/* CARTÃO — só aparece quando o tipo de pagamento é Cartão de Crédito */}
+              {paymentType === "Cartão de Crédito" && (
+                <div className="space-y-2">
+                  <Label htmlFor="creditCard">Cartão</Label>
+                  {creditCards.length > 0 ? (
+                    <Select value={creditCardId} onValueChange={setCreditCardId}>
+                      <SelectTrigger className="select-trigger" id="creditCard">
+                        <SelectValue placeholder="Selecionar cartão" />
+                      </SelectTrigger>
+                      <SelectContent className="select-content">
+                        {creditCards.map((card) => (
+                          <SelectItem key={card.id} className="select-item" value={String(card.id)}>
+                            {cardLabel(card)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <p className="text-xs" style={{ color: "var(--muted-foreground)" }}>
+                      Nenhum cartão cadastrado.{" "}
+                      <button
+                        type="button"
+                        onClick={() => navigate("/cards")}
+                        className="underline cursor-pointer"
+                        style={{ color: "var(--financial-danger)" }}
+                      >
+                        Cadastrar cartão
+                      </button>
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* DURATION */}
               {showDurationInput && (

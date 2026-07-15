@@ -10,6 +10,7 @@ export interface PaymentMonthItem {
   startDate: string;
   yearMonth: string;
   paid: boolean;
+  creditCardId?: number;
 }
 
 export const paymentStatusService = {
